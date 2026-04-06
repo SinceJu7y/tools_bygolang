@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF 合并</title>
+    <style>
+        :root {
+            --text: #17232e;
+            --muted: #617084;
+            --line: rgba(23, 35, 46, 0.12);
+            --panel: rgba(255, 255, 255, 0.92);
+            --accent: #165d86;
+            --accent-soft: #dff2fb;
+            --danger: #b42318;
+            --shadow: 0 26px 70px rgba(36, 78, 107, 0.16);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+            color: var(--text);
+            background:
+                radial-gradient(circle at top right, rgba(186, 230, 253, 0.56), transparent 30%),
+                linear-gradient(160deg, #eef8ff, #f7fafc 58%, #edf4f9);
+        }
+
+        .shell {
+            max-width: 1080px;
+            margin: 0 auto;
+            padding: 36px 24px 72px;
+        }
+
+        .back {
+            display: inline-flex;
+            text-decoration: none;
+            color: var(--accent);
+            font-weight: 700;
+            margin-bottom: 18px;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 1.08fr 0.92fr;
+            gap: 24px;
+            padding: 28px;
+            border-radius: 28px;
+            border: 1px solid var(--line);
+            background: var(--panel);
+            box-shadow: var(--shadow);
+        }
+
+        h1 {
+            margin: 0 0 14px;
+            font-size: clamp(30px, 4.5vw, 52px);
+        }
+
+        p, li, .result, .error {
+            color: var(--muted);
+            line-height: 1.8;
+        }
+
+        form, .card {
+            padding: 22px;
+            border-radius: 22px;
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.94);
+        }
+
+        .field {
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+
+        input[type="file"], button {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 14px;
+            font-size: 15px;
+        }
+
+        input[type="file"] {
+            border: 1px solid var(--line);
+            background: white;
+        }
+
+        button {
+            border: 0;
+            color: white;
+            font-weight: 700;
+            background: linear-gradient(135deg, #165d86, #0f4563);
+            cursor: pointer;
+        }
+
+        .side {
+            display: grid;
+            gap: 16px;
+        }
+
+        .box {
+            margin-top: 16px;
+            padding: 16px;
+            border-radius: 18px;
+            display: none;
+        }
+
+        .box.visible {
+            display: block;
+        }
+
+        .result-box {
+            background: var(--accent-soft);
+        }
+
+        .error-box {
+            background: rgba(180, 35, 24, 0.08);
+            color: var(--danger);
+        }
+
+        .download-link {
+            color: var(--accent);
+            font-weight: 700;
+        }
+
+        @media (max-width: 840px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<main class="shell">
+    <a class="back" href="/">返回工具首页</a>
+    <section class="layout">
+        <div>
+            <h1>PDF 合并</h1>
+            <p>上传多个 PDF 文件后，服务端会按当前顺序合并并生成一个新的 PDF。</p>
+
+            <form id="pdf-form">
+                <div class="field">
+                    <label for="pdf_files">选择多个 PDF 文件</label>
+                    <input id="pdf_files" name="pdf_files" type="file" accept="application/pdf" multiple required>
+                </div>
+                <button id="pdf-submit" type="submit">开始合并</button>
+            </form>
+
+            <div id="pdf-result" class="box result-box"></div>
+            <div id="pdf-error" class="box error-box"></div>
+        </div>
+
+        <div class="side">
+            <div class="card">
+                <h2>支持情况</h2>
+                <ul>
+                    <li>至少上传 {{ .MinFiles }} 个 PDF 文件</li>
+                    <li>{{ .MaxSize }}</li>
+                    <li>按上传顺序合并输出</li>
+                </ul>
+            </div>
+            <div class="card">
+                <h2>说明</h2>
+                <ul>
+                    <li>当前使用 `qpdf` 完成合并</li>
+                    <li>会保留来源文件信息和任务记录</li>
+                    <li>合并完成后可以直接下载结果文件</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+</main>
+
+<script>
+    const pdfForm = document.getElementById("pdf-form");
+    const pdfSubmit = document.getElementById("pdf-submit");
+    const pdfResult = document.getElementById("pdf-result");
+    const pdfError = document.getElementById("pdf-error");
+
+    pdfForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        pdfResult.classList.remove("visible");
+        pdfError.classList.remove("visible");
+        pdfError.textContent = "";
+
+        const formData = new FormData(pdfForm);
+        pdfSubmit.disabled = true;
+        pdfSubmit.textContent = "处理中...";
+
+        try {
+            const response = await fetch("/api/tools/pdf-merger/merge", {
+                method: "POST",
+                body: formData
+            });
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.error || "PDF 合并失败");
+            }
+
+            pdfResult.classList.add("visible");
+            pdfResult.innerHTML = `
+                合并文件数：${data.file_count}<br>
+                输出大小：${data.output_size}<br>
+                使用库：${data.library_name}<br>
+                来源文件：${data.merged_files.join("、")}<br>
+                下载地址：<a class="download-link" href="${data.download_url}">点击下载合并后的 PDF</a>
+            `;
+        } catch (error) {
+            pdfError.classList.add("visible");
+            pdfError.textContent = error.message;
+        } finally {
+            pdfSubmit.disabled = false;
+            pdfSubmit.textContent = "开始合并";
+        }
+    });
+</script>
+</body>
+</html>

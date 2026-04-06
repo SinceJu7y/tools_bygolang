@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>统一任务中心</title>
+    <style>
+        :root {
+            --text: #1f2937;
+            --muted: #6b7280;
+            --line: rgba(31, 41, 55, 0.12);
+            --panel: rgba(255, 255, 255, 0.92);
+            --accent: #b45309;
+            --shadow: 0 24px 60px rgba(121, 85, 37, 0.16);
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+            color: var(--text);
+            background:
+                radial-gradient(circle at top left, rgba(255, 224, 178, 0.48), transparent 26%),
+                linear-gradient(150deg, #fff8ef, #f7f4ed 56%, #f1ede5);
+        }
+        .shell { max-width: 1180px; margin: 0 auto; padding: 36px 24px 72px; }
+        .back { display:inline-flex; text-decoration:none; color:var(--accent); font-weight:700; margin-bottom:18px; }
+        .panel {
+            padding: 28px;
+            border-radius: 28px;
+            border: 1px solid var(--line);
+            background: var(--panel);
+            box-shadow: var(--shadow);
+        }
+        h1 { margin:0 0 12px; font-size: clamp(32px, 4.5vw, 56px); }
+        p { color: var(--muted); line-height: 1.8; }
+        .task-list { display:grid; gap:16px; margin-top:24px; }
+        .task-item {
+            padding: 18px;
+            border:1px solid var(--line);
+            border-radius:18px;
+            background:#fff;
+        }
+        .badge {
+            display:inline-block;
+            padding:6px 10px;
+            border-radius:999px;
+            background:#fff4e8;
+            color:var(--accent);
+            font-size:13px;
+            font-weight:700;
+            margin-bottom:10px;
+        }
+        .row { margin-top:6px; color:var(--muted); }
+        .row strong { color: var(--text); display:inline-block; min-width:88px; }
+        .actions { margin-top:12px; display:flex; gap:10px; flex-wrap:wrap; }
+        .link-btn, .clean-btn {
+            padding:10px 12px;
+            border-radius:12px;
+            font-size:14px;
+            font-weight:700;
+            text-decoration:none;
+            border:1px solid rgba(180,83,9,0.2);
+        }
+        .link-btn { color:var(--accent); background:#fff; }
+        .clean-btn { color:#fff; background:linear-gradient(135deg,#b45309,#8a3c04); border:none; cursor:pointer; }
+        .clean-btn:disabled { opacity:.6; cursor:not-allowed; }
+    </style>
+</head>
+<body>
+<main class="shell">
+    <a class="back" href="/">返回工具首页</a>
+    <section class="panel">
+        <h1>统一任务中心</h1>
+        <p>这里统一展示各个工具的任务记录，包含状态、结果文件和文件清理信息。</p>
+        <div id="task-list" class="task-list">加载中...</div>
+    </section>
+</main>
+<script>
+    const taskList = document.getElementById("task-list");
+
+    async function loadTasks() {
+        const response = await fetch("/api/tools/task-center/tasks?limit=30");
+        const data = await response.json();
+
+        if (!response.ok) {
+            taskList.textContent = data.error || "加载失败";
+            return;
+        }
+        if (!data.tasks || data.tasks.length === 0) {
+            taskList.textContent = "当前还没有任务记录。";
+            return;
+        }
+
+        taskList.innerHTML = data.tasks.map((task) => `
+            <div class="task-item">
+                <span class="badge">${task.tool_type}</span>
+                <div class="row"><strong>任务ID</strong>${task.task_id}</div>
+                <div class="row"><strong>原文件</strong>${task.original_name}</div>
+                <div class="row"><strong>目标格式</strong>${task.target_format}</div>
+                <div class="row"><strong>状态</strong>${task.status}</div>
+                <div class="row"><strong>进度</strong>${task.progress}%</div>
+                <div class="row"><strong>策略</strong>${task.ffmpeg_strategy || "无"}</div>
+                <div class="row"><strong>说明</strong>${task.latest_message || "暂无"}</div>
+                ${task.file_deleted ? `<div class="row"><strong>文件状态</strong>已清理${task.file_deleted_at ? `（${task.file_deleted_at}）` : ""}</div>` : ""}
+                <div class="row"><strong>创建时间</strong>${task.created_at}</div>
+                <div class="actions">
+                    ${task.download_url ? `<a class="link-btn" href="${task.download_url}">下载结果</a>` : ""}
+                    ${!task.file_deleted && (task.status === "succeeded" || task.status === "failed") ? `<button class="clean-btn" onclick="cleanupTask('${task.task_id}', this)">手动清理文件</button>` : ""}
+                </div>
+            </div>
+        `).join("");
+    }
+
+    async function cleanupTask(taskID, button) {
+        if (!window.confirm("确认清理该任务文件吗？")) return;
+        button.disabled = true;
+        button.textContent = "清理中...";
+
+        const response = await fetch(`/api/tools/task-center/tasks/${taskID}/cleanup`, { method: "POST" });
+        const data = await response.json();
+        if (!response.ok) {
+            alert(data.error || "清理失败");
+            button.disabled = false;
+            button.textContent = "手动清理文件";
+            return;
+        }
+        await loadTasks();
+    }
+
+    loadTasks();
+</script>
+</body>
+</html>

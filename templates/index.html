@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ .title }}</title>
+    <style>
+        :root {
+            --bg: #f5efe6;
+            --panel: rgba(255, 252, 246, 0.9);
+            --text: #1f2937;
+            --muted: #6b7280;
+            --accent: #c4661f;
+            --accent-dark: #8f4411;
+            --line: rgba(31, 41, 55, 0.12);
+            --shadow: 0 24px 60px rgba(105, 74, 44, 0.18);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            color: var(--text);
+            font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+            background:
+                radial-gradient(circle at top left, rgba(255, 211, 160, 0.55), transparent 30%),
+                radial-gradient(circle at right center, rgba(204, 231, 214, 0.7), transparent 28%),
+                linear-gradient(135deg, #f8f1e7, #f4f0ea 55%, #efe8dd);
+            min-height: 100vh;
+        }
+
+        .shell {
+            max-width: 1160px;
+            margin: 0 auto;
+            padding: 48px 24px 72px;
+        }
+
+        .hero {
+            padding: 32px;
+            border: 1px solid var(--line);
+            border-radius: 28px;
+            background: var(--panel);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(10px);
+        }
+
+        .eyebrow {
+            display: inline-block;
+            padding: 8px 14px;
+            border-radius: 999px;
+            background: rgba(196, 102, 31, 0.12);
+            color: var(--accent-dark);
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            font-size: 12px;
+        }
+
+        h1 {
+            margin: 18px 0 12px;
+            font-size: clamp(34px, 5vw, 60px);
+            line-height: 1.05;
+        }
+
+        .subtitle {
+            max-width: 760px;
+            font-size: 18px;
+            line-height: 1.8;
+            color: var(--muted);
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 24px;
+            margin-top: 32px;
+        }
+
+        .card {
+            display: block;
+            padding: 24px;
+            border-radius: 24px;
+            border: 1px solid var(--line);
+            text-decoration: none;
+            color: inherit;
+            background: rgba(255, 255, 255, 0.78);
+            box-shadow: 0 18px 45px rgba(105, 74, 44, 0.12);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 24px 50px rgba(105, 74, 44, 0.16);
+        }
+
+        .card h2 {
+            margin: 0 0 10px;
+            font-size: 24px;
+        }
+
+        .card p {
+            margin: 0 0 18px;
+            line-height: 1.75;
+            color: var(--muted);
+        }
+
+        .tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .tag {
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: #fff7ef;
+            border: 1px solid rgba(196, 102, 31, 0.18);
+            color: var(--accent-dark);
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .roadmap {
+            margin-top: 28px;
+            color: var(--muted);
+            line-height: 1.8;
+        }
+    </style>
+</head>
+<body>
+<main class="shell">
+    <section class="hero">
+        <span class="eyebrow">Go Tools</span>
+        <h1>一些用 Go 写的小工具</h1>
+        <p class="subtitle">
+            这里收了一些平时会用到的文件和链接处理工具。现在已经有视频转换、图片转换、PDF 合并和链接解析，
+            后面还会继续补别的工具。
+        </p>
+
+        <div class="grid">
+            {{ range .tools }}
+            <a class="card" href="/tools/{{ .Slug }}">
+                <h2>{{ .Name }}</h2>
+                <p>{{ .Description }}</p>
+                <div class="tags">
+                    {{ range .Tags }}
+                    <span class="tag">{{ . }}</span>
+                    {{ end }}
+                </div>
+            </a>
+            {{ end }}
+        </div>
+
+        <p class="roadmap">
+            工具会继续往统一任务管理和文件清理这条线扩展，尽量保持一个站点里把常用功能收齐。
+        </p>
+    </section>
+</main>
+</body>
+</html>

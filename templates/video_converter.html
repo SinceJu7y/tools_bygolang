@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>在线视频格式转换</title>
+    <style>
+        :root {
+            --bg: #f3f7f2;
+            --panel: rgba(255, 255, 255, 0.9);
+            --text: #1c2430;
+            --muted: #637081;
+            --accent: #1d6b57;
+            --accent-2: #d8efe7;
+            --line: rgba(28, 36, 48, 0.12);
+            --danger: #c2410c;
+            --shadow: 0 28px 70px rgba(42, 70, 58, 0.16);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+            color: var(--text);
+            background:
+                radial-gradient(circle at top, rgba(169, 221, 199, 0.5), transparent 34%),
+                linear-gradient(180deg, #eef7f2, #f6f8f7 55%, #edf2ef);
+        }
+
+        .shell {
+            max-width: 1080px;
+            margin: 0 auto;
+            padding: 36px 24px 72px;
+        }
+
+        .back {
+            display: inline-flex;
+            align-items: center;
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 700;
+            margin-bottom: 18px;
+        }
+
+        .panel {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 24px;
+            padding: 28px;
+            border-radius: 28px;
+            border: 1px solid var(--line);
+            background: var(--panel);
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(8px);
+        }
+
+        .headline h1 {
+            margin: 0 0 14px;
+            font-size: clamp(30px, 4.6vw, 54px);
+            line-height: 1.08;
+        }
+
+        .headline p,
+        .notes li,
+        .result,
+        .error-box {
+            color: var(--muted);
+            line-height: 1.8;
+        }
+
+        form {
+            margin-top: 24px;
+            padding: 22px;
+            border-radius: 22px;
+            background: #fbfffc;
+            border: 1px solid rgba(29, 107, 87, 0.12);
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+
+        .field {
+            margin-bottom: 18px;
+        }
+
+        input[type="file"],
+        select {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 14px;
+            border: 1px solid var(--line);
+            background: white;
+            font-size: 15px;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px 18px;
+            border: 0;
+            border-radius: 16px;
+            font-size: 16px;
+            font-weight: 700;
+            color: white;
+            background: linear-gradient(135deg, #1d6b57, #144c3e);
+            cursor: pointer;
+        }
+
+        button:disabled {
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        .meta {
+            display: grid;
+            gap: 16px;
+        }
+
+        .meta-card {
+            padding: 20px;
+            border-radius: 22px;
+            border: 1px solid var(--line);
+            background: rgba(245, 252, 248, 0.92);
+        }
+
+        .meta-card h2 {
+            margin-top: 0;
+            margin-bottom: 12px;
+            font-size: 20px;
+        }
+
+        .notes {
+            margin: 0;
+            padding-left: 18px;
+        }
+
+        .status {
+            margin-top: 18px;
+            padding: 16px 18px;
+            border-radius: 18px;
+            background: var(--accent-2);
+            display: none;
+        }
+
+        .status.visible {
+            display: block;
+        }
+
+        .error-box {
+            margin-top: 18px;
+            padding: 16px 18px;
+            border-radius: 18px;
+            background: rgba(194, 65, 12, 0.08);
+            color: var(--danger);
+            display: none;
+        }
+
+        .error-box.visible {
+            display: block;
+        }
+
+        .download-link {
+            color: var(--accent);
+            font-weight: 700;
+        }
+
+        .task-list {
+            margin-top: 18px;
+            display: grid;
+            gap: 12px;
+        }
+
+        .task-item {
+            padding: 14px 16px;
+            border-radius: 16px;
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.92);
+        }
+
+        .task-item strong {
+            display: inline-block;
+            min-width: 72px;
+        }
+
+        .progress-bar {
+            margin-top: 10px;
+            height: 10px;
+            border-radius: 999px;
+            background: rgba(29, 107, 87, 0.12);
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0;
+            background: linear-gradient(90deg, #1d6b57, #3faa8a);
+        }
+
+        .secondary-btn {
+            margin-top: 10px;
+            width: auto;
+            padding: 10px 12px;
+            border-radius: 12px;
+            background: #fff;
+            color: var(--accent);
+            border: 1px solid rgba(29, 107, 87, 0.24);
+            font-size: 14px;
+        }
+
+        .secondary-btn:disabled {
+            opacity: 0.55;
+        }
+
+        .hint-box {
+            margin-top: 14px;
+            padding: 14px 16px;
+            border-radius: 16px;
+            background: rgba(194, 65, 12, 0.08);
+            color: var(--danger);
+            display: none;
+            line-height: 1.7;
+        }
+
+        .hint-box.visible {
+            display: block;
+        }
+
+        @media (max-width: 840px) {
+            .panel {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<main class="shell">
+    <a class="back" href="/">返回工具首页</a>
+
+    <section class="panel">
+        <div class="headline">
+            <h1>在线视频格式转换</h1>
+            <p>
+                上传视频后会在后台创建任务并执行转换，页面会自动刷新当前进度。
+            </p>
+
+            <form id="convert-form">
+                <div class="field">
+                    <label for="video_file">选择视频文件</label>
+                    <input id="video_file" name="video_file" type="file" accept="video/*" required>
+                </div>
+
+                <div class="field">
+                    <label for="target_format">选择目标格式</label>
+                    <select id="target_format" name="target_format" required>
+                        {{ range .Formats }}
+                        <option value="{{ . }}">{{ . }}</option>
+                        {{ end }}
+                    </select>
+                </div>
+
+                <button id="submit-btn" type="submit">开始转换</button>
+            </form>
+
+            <div id="format-hint" class="hint-box"></div>
+
+            <div id="status-box" class="status">
+                <div id="status-text" class="result"></div>
+            </div>
+
+            <div id="error-box" class="error-box"></div>
+        </div>
+
+        <aside class="meta">
+            <div class="meta-card">
+                <h2>支持情况</h2>
+                <ul class="notes">
+                    <li>支持最大 {{ .MaxSize }} 视频文件上传</li>
+                    <li>支持输出 mp4、mov、mkv、avi、webm</li>
+                    <li>在 macOS 下优先使用 `h264_videotoolbox` 做硬件加速</li>
+                    <li>任务记录会持久化到 MySQL</li>
+                    <li>支持异步任务轮询与进度展示</li>
+                </ul>
+            </div>
+
+            <div class="meta-card">
+                <h2>说明</h2>
+                <ul class="notes">
+                    <li>大文件会先保存到本地，再进入后台任务处理</li>
+                    <li>任务状态和结果文件信息会保存在数据库里</li>
+                    <li>已完成或失败的任务可以在列表里手动清理文件</li>
+                    <li>WebM 会更耗时，尤其是大文件</li>
+                </ul>
+            </div>
+
+            <div class="meta-card">
+                <h2>最近任务记录</h2>
+                <div id="task-list" class="task-list"></div>
+            </div>
+        </aside>
+    </section>
+</main>
+
+<script>
+    const form = document.getElementById("convert-form");
+    const submitBtn = document.getElementById("submit-btn");
+    const statusBox = document.getElementById("status-box");
+    const statusText = document.getElementById("status-text");
+    const errorBox = document.getElementById("error-box");
+    const taskList = document.getElementById("task-list");
+    const targetFormatSelect = document.getElementById("target_format");
+    const formatHint = document.getElementById("format-hint");
+    let pollingTimer = null;
+
+    form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+
+        statusBox.classList.remove("visible");
+        errorBox.classList.remove("visible");
+        errorBox.textContent = "";
+
+        const formData = new FormData(form);
+        submitBtn.disabled = true;
+        submitBtn.textContent = "已提交，处理中...";
+
+        try {
+            const response = await fetch("/api/tools/video-converter/convert", {
+                method: "POST",
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "服务端处理失败");
+            }
+
+            statusBox.classList.add("visible");
+            statusText.innerHTML = `
+                任务 ID：${data.task_id}<br>
+                原文件：${data.original_name}<br>
+                目标格式：${data.target_format}<br>
+                当前状态：${data.status}<br>
+                任务已创建，正在后台处理。
+            `;
+
+            startPolling(data.task_id);
+            await loadRecentTasks();
+        } catch (error) {
+            errorBox.classList.add("visible");
+            errorBox.textContent = error.message;
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "开始转换";
+        }
+    });
+
+    async function startPolling(taskID) {
+        if (pollingTimer) {
+            clearInterval(pollingTimer);
+        }
+
+        await queryTask(taskID);
+        pollingTimer = setInterval(async () => {
+            const done = await queryTask(taskID);
+            if (done) {
+                clearInterval(pollingTimer);
+                pollingTimer = null;
+            }
+        }, 2000);
+    }
+
+    async function queryTask(taskID) {
+        const response = await fetch(`/api/tools/video-converter/tasks/${taskID}`);
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.error || "查询任务状态失败");
+        }
+
+        statusBox.classList.add("visible");
+        statusText.innerHTML = `
+            任务 ID：${data.task_id}<br>
+            原文件：${data.original_name}<br>
+            当前状态：${data.status}<br>
+            当前进度：${data.progress}%<br>
+            最近消息：${data.latest_message || "暂无"}<br>
+            ${data.ffmpeg_strategy ? `转码策略：${data.ffmpeg_strategy}<br>` : ""}
+            ${data.output_size_mb ? `输出大小：${data.output_size_mb.toFixed(2)} MB<br>` : ""}
+            ${data.file_deleted ? `文件状态：结果文件已清理<br>` : ""}
+            ${data.file_deleted_at ? `清理时间：${data.file_deleted_at}<br>` : ""}
+            ${data.download_url && data.status === "succeeded" ? `下载地址：<a class="download-link" href="${data.download_url}">点击下载转换后文件</a><br>` : ""}
+            ${data.error_message ? `错误信息：${data.error_message}<br>` : ""}
+        `;
+
+        await loadRecentTasks();
+        return data.status === "succeeded" || data.status === "failed";
+    }
+
+    function updateFormatHint() {
+        const value = targetFormatSelect.value;
+        if (value === "webm") {
+            formatHint.classList.add("visible");
+            formatHint.textContent = "WebM 走软件编码，大文件会比较慢，也更容易发热。";
+            return;
+        }
+
+        formatHint.classList.remove("visible");
+        formatHint.textContent = "";
+    }
+
+    async function loadRecentTasks() {
+        const response = await fetch("/api/tools/video-converter/tasks?limit=8");
+        const data = await response.json();
+
+        if (!response.ok) {
+            taskList.innerHTML = "加载任务记录失败";
+            return;
+        }
+
+        if (!data.tasks || data.tasks.length === 0) {
+            taskList.innerHTML = "还没有任务记录。";
+            return;
+        }
+
+        taskList.innerHTML = data.tasks.map((task) => `
+            <div class="task-item">
+                <div><strong>任务</strong>${task.task_id}</div>
+                <div><strong>文件</strong>${task.original_name}</div>
+                <div><strong>状态</strong>${task.status}</div>
+                <div><strong>格式</strong>${task.target_format}</div>
+                <div><strong>时间</strong>${task.created_at}</div>
+                <div><strong>说明</strong>${task.latest_message || "暂无"}</div>
+                ${task.file_deleted ? `<div><strong>文件</strong>结果文件已清理${task.file_deleted_at ? `（${task.file_deleted_at}）` : ""}</div>` : ""}
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: ${task.progress}%"></div>
+                </div>
+                ${task.status === "succeeded" && task.download_url ? `<div style="margin-top:8px;"><a class="download-link" href="${task.download_url}">下载结果文件</a></div>` : ""}
+                ${!task.file_deleted && (task.status === "succeeded" || task.status === "failed") ? `<button class="secondary-btn" data-task-id="${task.task_id}" onclick="cleanupTask('${task.task_id}', this)">手动清理文件</button>` : ""}
+            </div>
+        `).join("");
+    }
+
+    async function cleanupTask(taskID, button) {
+        if (!window.confirm("确认清理该任务对应的输入/输出文件吗？清理后下载链接会失效。")) {
+            return;
+        }
+
+        button.disabled = true;
+        button.textContent = "清理中...";
+
+        try {
+            const response = await fetch(`/api/tools/video-converter/tasks/${taskID}/cleanup`, {
+                method: "POST"
+            });
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "手动清理失败");
+            }
+
+            if (pollingTimer === null) {
+                statusBox.classList.add("visible");
+                statusText.innerHTML = `任务 ID：${taskID}<br>文件已手动清理。`;
+            }
+
+            await loadRecentTasks();
+        } catch (error) {
+            errorBox.classList.add("visible");
+            errorBox.textContent = error.message;
+            button.disabled = false;
+            button.textContent = "手动清理文件";
+        }
+    }
+
+    targetFormatSelect.addEventListener("change", updateFormatHint);
+    updateFormatHint();
+    loadRecentTasks();
+</script>
+</body>
+</html>

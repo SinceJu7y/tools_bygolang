@@ -1,0 +1,12 @@
+.DS_Store
+
+# local runtime files
+storage/
+uploads/
+
+# IDE files
+.idea/
+
+# build cache / temp binaries
+*.out
+*.test

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片格式转换</title>
+    <style>
+        :root {
+            --text: #1f2a37;
+            --muted: #637381;
+            --line: rgba(31, 42, 55, 0.12);
+            --panel: rgba(255, 255, 255, 0.88);
+            --accent: #a14728;
+            --accent-soft: #f6e8df;
+            --danger: #b42318;
+            --shadow: 0 24px 64px rgba(110, 77, 54, 0.16);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+            color: var(--text);
+            background:
+                radial-gradient(circle at left top, rgba(255, 198, 169, 0.42), transparent 28%),
+                radial-gradient(circle at right bottom, rgba(255, 230, 175, 0.48), transparent 32%),
+                linear-gradient(160deg, #fff8f2, #f6f1eb 55%, #f2ece3);
+        }
+
+        .shell {
+            max-width: 1080px;
+            margin: 0 auto;
+            padding: 36px 24px 72px;
+        }
+
+        .back {
+            display: inline-flex;
+            text-decoration: none;
+            color: var(--accent);
+            font-weight: 700;
+            margin-bottom: 18px;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 24px;
+            padding: 28px;
+            border-radius: 28px;
+            border: 1px solid var(--line);
+            background: var(--panel);
+            box-shadow: var(--shadow);
+        }
+
+        h1 {
+            margin: 0 0 14px;
+            font-size: clamp(30px, 4.5vw, 52px);
+            line-height: 1.1;
+        }
+
+        p, li, .status, .error {
+            color: var(--muted);
+            line-height: 1.8;
+        }
+
+        form, .side-card {
+            padding: 22px;
+            border-radius: 22px;
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        .side {
+            display: grid;
+            gap: 16px;
+        }
+
+        .field {
+            margin-bottom: 16px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 700;
+        }
+
+        input[type="file"], select, button {
+            width: 100%;
+            padding: 12px 14px;
+            border-radius: 14px;
+            font-size: 15px;
+        }
+
+        input[type="file"], select {
+            border: 1px solid var(--line);
+            background: white;
+        }
+
+        button {
+            border: 0;
+            color: white;
+            font-weight: 700;
+            background: linear-gradient(135deg, #a14728, #7a3119);
+            cursor: pointer;
+        }
+
+        .result-box, .error-box {
+            margin-top: 16px;
+            padding: 16px;
+            border-radius: 18px;
+            display: none;
+        }
+
+        .result-box.visible {
+            display: block;
+            background: var(--accent-soft);
+        }
+
+        .error-box.visible {
+            display: block;
+            background: rgba(180, 35, 24, 0.08);
+            color: var(--danger);
+        }
+
+        .download-link {
+            color: var(--accent);
+            font-weight: 700;
+        }
+
+        @media (max-width: 840px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<main class="shell">
+    <a class="back" href="/">返回工具首页</a>
+    <section class="layout">
+        <div>
+            <h1>图片格式转换</h1>
+            <p>上传图片后可直接转换成目标格式，当前使用 macOS 自带的 `sips` 处理。</p>
+
+            <form id="image-form">
+                <div class="field">
+                    <label for="image_file">选择图片文件</label>
+                    <input id="image_file" name="image_file" type="file" accept="image/*" required>
+                </div>
+                <div class="field">
+                    <label for="target_format">目标格式</label>
+                    <select id="target_format" name="target_format" required>
+                        {{ range .Formats }}
+                        <option value="{{ . }}">{{ . }}</option>
+                        {{ end }}
+                    </select>
+                </div>
+                <button id="image-submit" type="submit">开始转换</button>
+            </form>
+
+            <div id="image-result" class="result-box"></div>
+            <div id="image-error" class="error-box"></div>
+        </div>
+
+        <div class="side">
+            <div class="side-card">
+                <h2>支持情况</h2>
+                <ul>
+                    <li>支持最大 {{ .MaxSize }} 图片上传</li>
+                    <li>支持 png、jpeg、tiff、heic</li>
+                    <li>输出文件可直接下载</li>
+                </ul>
+            </div>
+            <div class="side-card">
+                <h2>说明</h2>
+                <ul>
+                    <li>当前功能依赖 macOS 的 `sips` 命令</li>
+                    <li>转换完成后会保留任务记录</li>
+                    <li>结果文件支持直接下载</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+</main>
+
+<script>
+    const imageForm = document.getElementById("image-form");
+    const imageSubmit = document.getElementById("image-submit");
+    const imageResult = document.getElementById("image-result");
+    const imageError = document.getElementById("image-error");
+
+    imageForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        imageResult.classList.remove("visible");
+        imageError.classList.remove("visible");
+        imageError.textContent = "";
+
+        const formData = new FormData(imageForm);
+        imageSubmit.disabled = true;
+        imageSubmit.textContent = "处理中...";
+
+        try {
+            const response = await fetch("/api/tools/image-converter/convert", {
+                method: "POST",
+                body: formData
+            });
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.error || "图片转换失败");
+            }
+
+            imageResult.classList.add("visible");
+            imageResult.innerHTML = `
+                原文件：${data.original_name}<br>
+                目标格式：${data.target_format}<br>
+                输出大小：${data.output_size_mb} MB<br>
+                转换方式：${data.tool_strategy}<br>
+                下载地址：<a class="download-link" href="${data.download_url}">点击下载图片</a>
+            `;
+        } catch (error) {
+            imageError.classList.add("visible");
+            imageError.textContent = error.message;
+        } finally {
+            imageSubmit.disabled = false;
+            imageSubmit.textContent = "开始转换";
+        }
+    });
+</script>
+</body>
+</html>

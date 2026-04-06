@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>抖音 / TikTok 链接解析</title>
+    <style>
+        :root {
+            --text: #1c2033;
+            --muted: #6a7186;
+            --line: rgba(28, 32, 51, 0.12);
+            --panel: rgba(255, 255, 255, 0.9);
+            --accent: #7c3aed;
+            --accent-soft: #efe7ff;
+            --danger: #b42318;
+            --shadow: 0 30px 72px rgba(84, 54, 154, 0.16);
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            font-family: "PingFang SC", "Helvetica Neue", sans-serif;
+            color: var(--text);
+            background:
+                radial-gradient(circle at top left, rgba(225, 199, 255, 0.52), transparent 28%),
+                radial-gradient(circle at right, rgba(214, 225, 255, 0.46), transparent 30%),
+                linear-gradient(150deg, #f8f3ff, #f6f8ff 58%, #eef2fb);
+        }
+
+        .shell {
+            max-width: 1080px;
+            margin: 0 auto;
+            padding: 36px 24px 72px;
+        }
+
+        .back {
+            display: inline-flex;
+            text-decoration: none;
+            color: var(--accent);
+            font-weight: 700;
+            margin-bottom: 18px;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 24px;
+            padding: 28px;
+            border-radius: 28px;
+            border: 1px solid var(--line);
+            background: var(--panel);
+            box-shadow: var(--shadow);
+        }
+
+        h1 {
+            margin: 0 0 14px;
+            font-size: clamp(30px, 4.5vw, 52px);
+        }
+
+        p, li, .box {
+            color: var(--muted);
+            line-height: 1.8;
+        }
+
+        textarea, button {
+            width: 100%;
+            border-radius: 16px;
+            font-size: 15px;
+        }
+
+        textarea {
+            min-height: 180px;
+            padding: 16px;
+            border: 1px solid var(--line);
+            resize: vertical;
+            background: white;
+        }
+
+        button {
+            margin-top: 14px;
+            padding: 14px 18px;
+            border: 0;
+            color: white;
+            font-weight: 700;
+            background: linear-gradient(135deg, #7c3aed, #5a28bf);
+            cursor: pointer;
+        }
+
+        .side {
+            display: grid;
+            gap: 16px;
+        }
+
+        .card, .box {
+            padding: 20px;
+            border-radius: 20px;
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.94);
+        }
+
+        .result-box, .error-box {
+            margin-top: 18px;
+            display: none;
+        }
+
+        .result-box.visible, .error-box.visible {
+            display: block;
+        }
+
+        .result-box {
+            background: var(--accent-soft);
+        }
+
+        .error-box {
+            background: rgba(180, 35, 24, 0.08);
+            color: var(--danger);
+        }
+
+        @media (max-width: 840px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<main class="shell">
+    <a class="back" href="/">返回工具首页</a>
+    <section class="layout">
+        <div>
+            <h1>抖音 / TikTok 链接解析</h1>
+            <p>把分享文案或者链接贴进来，服务端会提取链接、识别平台，并尽量还原跳转后的地址。</p>
+
+            <form id="link-form">
+                <textarea id="raw_text" name="raw_text" placeholder="示例：7.22 复制打开抖音，看看【xxx】 https://v.douyin.com/xxxxx/"></textarea>
+                <button id="link-submit" type="submit">开始解析</button>
+            </form>
+
+            <div id="link-result" class="box result-box"></div>
+            <div id="link-error" class="box error-box"></div>
+        </div>
+
+        <div class="side">
+            <div class="card">
+                <h2>支持情况</h2>
+                <ul>
+                    <li>支持从整段分享文本中提取 URL</li>
+                    <li>支持识别 Douyin / TikTok 平台</li>
+                    <li>支持识别短链并尝试还原跳转后的正式地址</li>
+                    <li>支持提取链接中的视频 ID</li>
+                </ul>
+            </div>
+            <div class="card">
+                <h2>说明</h2>
+                <ul>
+                    <li>只做链接解析，不处理下载</li>
+                    <li>短链会尝试跟随跳转获取正式地址</li>
+                    <li>解析结果里会返回平台和视频 ID</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+</main>
+
+<script>
+    const linkForm = document.getElementById("link-form");
+    const linkSubmit = document.getElementById("link-submit");
+    const linkResult = document.getElementById("link-result");
+    const linkError = document.getElementById("link-error");
+
+    linkForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        linkResult.classList.remove("visible");
+        linkError.classList.remove("visible");
+        linkError.textContent = "";
+
+        const formData = new FormData(linkForm);
+        linkSubmit.disabled = true;
+        linkSubmit.textContent = "解析中...";
+
+        try {
+            const response = await fetch("/api/tools/link-parser/parse", {
+                method: "POST",
+                body: formData
+            });
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.error || "链接解析失败");
+            }
+
+            linkResult.classList.add("visible");
+            linkResult.innerHTML = `
+                平台：${data.platform}<br>
+                输入链接：${data.input_url}<br>
+                跳转后链接：${data.resolved_url}<br>
+                规范地址：${data.canonical_url}<br>
+                Host：${data.host}<br>
+                视频 ID：${data.video_id || "未提取到"}<br>
+                是否短链：${data.is_short_link ? "是" : "否"}<br>
+                命中文本关键词：${(data.matched_keywords || []).join("、") || "无"}<br>
+                解析说明：${(data.notes || []).join("；")}
+            `;
+        } catch (error) {
+            linkError.classList.add("visible");
+            linkError.textContent = error.message;
+        } finally {
+            linkSubmit.disabled = false;
+            linkSubmit.textContent = "开始解析";
+        }
+    });
+</script>
+</body>
+</html>
